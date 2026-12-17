@@ -118,14 +118,17 @@ loadThree().catch(()=>{});
 let stop3d=null;
 function clearBills(){document.querySelectorAll(".fly,#bill3d").forEach(e=>e.remove());if(stop3d){stop3d();stop3d=null;}}
 function cssBill(){const f=document.createElement("div");f.className="fly";f.innerHTML='<div class="b"><div class="front">'+BILL+'</div><div class="back">'+BILL+'</div></div>';document.body.append(f);}
+const NOTE_JPG=(BILL.match(/href="(data:image\/jpeg[^"]+)"/)||[])[1]||"";
 function flyBill(){
-  clearBills();
-  loadThree().then(()=>new Promise((ok,no)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=no;img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(BILL.replace("<svg ",'<svg width="1000" height="467" '));})).then(img=>{
+  clearBills();cssBill();
+  const fail=()=>{if(stop3d){stop3d();stop3d=null;}document.querySelectorAll("#bill3d").forEach(e=>e.remove());if(!document.querySelector(".fly"))cssBill();};
+  loadThree().then(()=>new Promise((ok,no)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=no;img.src=NOTE_JPG;})).then(img=>{
     const T=THREE,cv=document.createElement("canvas");cv.id="bill3d";cv.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;z-index:6;pointer-events:none";document.body.append(cv);
     const r=new T.WebGLRenderer({canvas:cv,alpha:true,antialias:true});r.setPixelRatio(Math.min(2,devicePixelRatio||1));
     const scene=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.1,100);cam.position.z=10;
     scene.add(new T.AmbientLight(0xffffff,.75));const sun=new T.DirectionalLight(0xffffff,.9);sun.position.set(3,5,8);scene.add(sun);
-    const tc=document.createElement("canvas");tc.width=1000;tc.height=467;tc.getContext("2d").drawImage(img,0,0,1000,467);
+    const tc=document.createElement("canvas");tc.width=1024;tc.height=478;const cx=tc.getContext("2d");cx.drawImage(img,0,0,1024,478);
+    cx.save();cx.translate(512,239);cx.rotate(-14*Math.PI/180);cx.globalAlpha=.55;cx.strokeStyle=cx.fillStyle="#d7193a";cx.lineWidth=5;cx.strokeRect(-205,-34,410,68);cx.font="900 38px Arial,sans-serif";cx.textAlign="center";cx.textBaseline="middle";cx.fillText("JULEQUIZ · KOPI",0,2);cx.restore();
     const tex=new T.CanvasTexture(tc);tex.anisotropy=4;
     const mat=new T.MeshStandardMaterial({map:tex,roughness:.55,metalness:.05});
     const bills=[];
@@ -142,7 +145,7 @@ function flyBill(){
       for(let i=0;i<p.count;i++){const x=a[i*3],y=a[i*3+1];p.setZ(i,wave(x,y,t,o.sp));q.setZ(i,-wave(-x,y,t,o.sp));}
       p.needsUpdate=q.needsUpdate=true;o.fg.computeVertexNormals();o.bg.computeVertexNormals();
     }
-    const t0=performance.now();let raf=0,live=true;
+    const t0=performance.now();let raf=0,live=true,drew=false;
     (function loop(){if(!live)return;const t=calm?0:(performance.now()-t0)/1000,hh=Math.tan(25*Math.PI/180)*10,hw=hh*cam.aspect;
       for(const o of bills){bend(o,t+o.ph);const g=o.g;
         if(o.hero){const intro=Math.min(1,t/1.2),e=1-Math.pow(1-intro,3);
@@ -153,9 +156,9 @@ function flyBill(){
           g.position.set(Math.sin(k*7)*hw+Math.sin(t*o.sp+k)*1.2,y,-3-(k%5));
           g.rotation.set(t*o.sp*1.7+k,t*o.sp*1.3,Math.sin(t+k)*.8);}
       }
-      r.render(scene,cam);raf=requestAnimationFrame(loop);})();
+      try{r.render(scene,cam);}catch(e){fail();return;}if(!drew){drew=true;document.querySelectorAll(".fly").forEach(e=>e.remove());}raf=requestAnimationFrame(loop);})();
     stop3d=()=>{live=false;cancelAnimationFrame(raf);removeEventListener("resize",size);r.dispose();};
-  }).catch(cssBill);
+  }).catch(fail);
 }
 function winnerHTML(players,title){return '<div class="winner"><p class="pill" style="display:inline-block">Vinderen af ISSA BYG julequiz</p><h1>🏆 '+esc(title)+'</h1><div class="prize-space"></div><h2>'+PRIZE+' kr. går til '+esc(players[0]?.name||"")+'!</h2></div>';}
 let actx;function beep(notes){try{actx=actx||new AudioContext();notes.forEach(([f,t,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.18,actx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+t+d);o.connect(g).connect(actx.destination);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+d);});}catch{}}
@@ -228,7 +231,7 @@ function startHost(){role="host";hostNew();setInterval(hostTick,400);}
 let me=store.get("jq-name")||"",S=null,gotAt=0,myAns={},view="",fxDone="",epoch="";
 function startPlayer(){
   role="player";
-  room.on("state",m=>{const d=m.data;if(!d||typeof d!=="object")return;if(d.epoch!==epoch){epoch=d.epoch;myAns={};fxDone="";}S=d;gotAt=Date.now();playerRender();});
+  room.on("state",m=>{const d=m.data;if(!d||typeof d!=="object")return;if(d.epoch!==epoch){epoch=d.epoch;myAns={};fxDone="";clearBills();}S=d;gotAt=Date.now();playerRender();});
   if(me)room.presence({name:me}).catch(()=>{});
   setInterval(playerRender,250);playerRender();
 }
